@@ -34,6 +34,9 @@ object Engine {
     private var title = ""
     private var artist = ""
     private var pendingNext = false
+    private val artwork: ByteArray by lazy {
+        try { app.assets.open("artwork.png").use { it.readBytes() } } catch (_: Exception) { ByteArray(0) }
+    }
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
@@ -68,6 +71,13 @@ object Engine {
                     command == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ||
                     super.isCommandAvailable(command)
 
+            // Always show our own artwork; mp3 files carry an embedded cover that ExoPlayer would expose.
+            override fun getMediaMetadata(): MediaMetadata =
+                super.getMediaMetadata().buildUpon()
+                    .setArtworkUri(null)
+                    .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                    .build()
+
             override fun hasNextMediaItem(): Boolean = true
             override fun hasPreviousMediaItem(): Boolean = true
             override fun seekToNext() = action("nexttrack")
@@ -88,7 +98,8 @@ object Engine {
     private fun changed() { push(-1); updateWidgets() }
 
     private fun meta(): MediaMetadata =
-        MediaMetadata.Builder().setTitle(title.ifEmpty { "اسمع القرآن" }).setArtist(artist).build()
+        MediaMetadata.Builder().setTitle(title.ifEmpty { "اسمع القرآن" }).setArtist(artist)
+            .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
 
     // ---- called from the JS bridge (already on main thread) ----
     fun load(id: Int, url: String, rate: Float, vol: Float, play: Boolean) {
