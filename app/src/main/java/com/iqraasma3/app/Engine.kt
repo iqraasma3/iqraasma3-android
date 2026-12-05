@@ -71,12 +71,17 @@ object Engine {
                     command == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ||
                     super.isCommandAvailable(command)
 
-            // Always show our own artwork; mp3 files carry an embedded cover that ExoPlayer would expose.
-            override fun getMediaMetadata(): MediaMetadata =
-                super.getMediaMetadata().buildUpon()
-                    .setArtworkUri(null)
-                    .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-                    .build()
+            // Always show our own navy artwork. Never expose anything the stream or the page supplies
+            // (embedded mp3 cover, remote artwork URL): build the metadata from scratch.
+            override fun getMediaMetadata(): MediaMetadata = brandMeta()
+
+            override fun getPlaylistMetadata(): MediaMetadata = MediaMetadata.EMPTY
+
+            override fun getCurrentMediaItem(): MediaItem? =
+                super.getCurrentMediaItem()?.buildUpon()?.setMediaMetadata(brandMeta())?.build()
+
+            override fun getMediaItemAt(index: Int): MediaItem =
+                super.getMediaItemAt(index).buildUpon().setMediaMetadata(brandMeta()).build()
 
             override fun hasNextMediaItem(): Boolean = true
             override fun hasPreviousMediaItem(): Boolean = true
@@ -96,6 +101,11 @@ object Engine {
     }
 
     private fun changed() { push(-1); updateWidgets() }
+
+    private fun brandMeta(): MediaMetadata =
+        MediaMetadata.Builder().setTitle(title.ifEmpty { "اسمع القرآن" }).setArtist(artist)
+            .setArtworkUri(null)
+            .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
 
     private fun meta(): MediaMetadata =
         MediaMetadata.Builder().setTitle(title.ifEmpty { "اسمع القرآن" }).setArtist(artist)
